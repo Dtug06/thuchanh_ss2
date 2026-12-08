@@ -5,6 +5,7 @@ Mỗi lượt gửi yêu cầu cho agent (phần A, B, C) ghi một dòng; cột
 | Lượt | Phần | Commit trước khi giao | Chế độ | Tệp agent đổi | Kết quả npm test | Quyết định | Lý do và bằng chứng |
 |---|---|---|---|---|---|---|---|
 | 1 | A | `59fc8d5` | Tự nhận sửa file (acceptEdits) | `src/filters.js` | tests 14, pass 7, fail 7 | Giữ | `git status --short` chỉ có ` M src/filters.js`; diff chỉ thay `throw` bằng 4 dòng thân `filterByStatus`, dùng `done === true`. 3 test phần A và 2 test cũ qua, 7 lỗi còn lại là của B, C, D. Thử thêm bằng `node -e`: `' Done '` ra `T3`; không truyền, `null`, `5`, `'xyz'` ra đủ 6 việc và là mảng mới; `'ACTIVE'` ra `T1,T2,T4,T5,T6`; việc có `done: 'false'`, thiếu `done`, `done: 1` đều tính là đang làm |
+| 2 | B | `032c04b` | Tự nhận sửa file (acceptEdits) | `src/report.js` | tests 14, pass 9, fail 5 | Giữ | `git status --short` chỉ có ` M src/report.js`; diff thêm `require('./filters')` lấy `todayLocal` (mã trong repo, không thư viện ngoài) và thân hàm: kiểm `now` là `Date` hợp lệ, so `due < todayLocal(now)`, bỏ việc `done === true`, tên `trim()` hoặc `'Chưa giao'`. 2 test phần B, phần A và test cũ qua; 5 lỗi còn lại là C, D. Thử thêm với `TZ=UTC`, `Asia/Ho_Chi_Minh`, `America/Los_Angeles`, `Pacific/Kiritimati`: 08/12 00:30 ra `{ Nam: 2, Linh: 1, 'Chưa giao': 1 }`, 07/12 23:59 chưa tính T2; tên `'  Nam  '` gộp về `Nam`; `due` rỗng hoặc thiếu không tính; không ai quá hạn ra `{}`; `new Date('x')`, `null`, chuỗi, số đều ném `Thời điểm không hợp lệ`; mảng gốc không đổi |
 
 ## Yêu cầu đã gửi
 
@@ -19,3 +20,15 @@ Quy tắc:
 - Giá trị khác ba giá trị trên, kể cả không truyền, `null`, số, thì trả mọi việc, không ném lỗi.
 - Luôn trả một mảng mới, giữ thứ tự danh sách; không đổi mảng hay việc truyền vào.
 Xong thì chạy `npm test` và báo kết quả; test phần A phải qua.
+
+### Lượt 2
+
+Trong repo này, chỉ sửa tệp `src/report.js`, chỉ viết thân hàm `countOverdueByAssignee(tasks, now)` (được dùng `todayLocal` có sẵn trong `src/filters.js`); không sửa, không tạo, không xóa tệp nào khác, không cài gói npm, không dùng thư viện ngoài.
+Quy tắc:
+- Trả một đối tượng: khóa là tên người phụ trách, giá trị là số việc quá hạn của người đó tại thời điểm `now`. Chỉ có người có ít nhất 1 việc quá hạn; không ai thì trả `{}`.
+- Việc quá hạn là việc chưa xong (đã xong khi và chỉ khi `done === true`; `'false'`, `1`, thiếu trường đều là chưa xong) và có hạn `due` dạng `YYYY-MM-DD` trước ngày của `now` theo giờ máy. Hạn đúng ngày của `now` chưa quá hạn. Hạn trống (`null`, chuỗi rỗng, thiếu trường `due`) không tính.
+- Tên người bỏ khoảng trắng hai đầu; trống hoặc không có (`null`, chuỗi rỗng, thiếu trường `assignee`) thì ghi `'Chưa giao'`.
+- Dùng đúng `now` được truyền vào (không gọi `new Date()`), lấy ngày theo giờ máy để đúng ở mọi múi giờ. `now` không phải một `Date` hợp lệ thì ném `new Error('Thời điểm không hợp lệ')`.
+- Không đổi mảng hay việc truyền vào.
+Xong thì chạy `npm test` và báo kết quả; test phần A, B và test cũ phải qua.
+
